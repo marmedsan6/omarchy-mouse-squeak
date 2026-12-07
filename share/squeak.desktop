@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Squeak
+Comment=Set up your mouse: speed, scrolling, extra buttons and battery
+Comment[da]=Indstil din mus: hastighed, rulning, ekstra knapper og batteri
+Comment[es]=Configura tu ratón: velocidad, desplazamiento, botones extra y batería
+GenericName=Mouse Settings
+GenericName[da]=Museindstillinger
+GenericName[es]=Ajustes del ratón
+Exec=squeak
+Icon=squeak
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mouse;pointer;sensitivity;buttons;battery;ratón;
+StartupWMClass=squeak

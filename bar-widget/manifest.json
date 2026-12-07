@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "mariobox.squeak",
+  "name": "Squeak",
+  "version": "1.1.0",
+  "author": "mariobox",
+  "license": "MIT",
+  "description": "Your wireless mouse's battery in the bar, and a drop-down panel to set up the mouse with Squeak",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Squeak",
+    "description": "Mouse battery, and a panel to set up the mouse",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

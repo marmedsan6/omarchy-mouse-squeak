@@ -1,0 +1,20 @@
+Squeak — ajustes del ratón para Omarchy, con un desplegable en la barra
+=======================================================================
+
+Instalación con una IA (Claude Code, Codex, OpenCode…):
+
+  1. Descomprime el zip, por ejemplo en ~/squeak
+  2. Abre tu agente de IA dentro de esa carpeta:   cd ~/squeak && claude
+  3. Pídele:   "Instala Squeak siguiendo INSTALL-AI.md"
+
+La IA compila la app, la instala solo para tu usuario (~/.local, sin root),
+pone el icono del ratón en la barra y te explica cómo usarlo. Si faltan
+paquetes te pedirá permiso antes de usar sudo.
+
+Instalación a mano, sin IA:
+
+  bin/install --check     # dice si falta algo y el comando para instalarlo
+  bin/install             # compila, prueba, instala y lo pone en la barra
+
+Uso: clic en el icono del ratón de la barra para el desplegable; clic derecho
+para la ventana completa de Squeak.

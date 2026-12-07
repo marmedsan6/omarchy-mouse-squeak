@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+
+# Builds Squeak, tests it, installs it for this user (~/.local, no root), and
+# puts its drop-down panel on the Omarchy bar. Safe to run again: it rebuilds
+# and replaces only Squeak's own files.
+#
+#   bin/install            build, test, install, add to the bar, restart the shell
+#   bin/install --check    only report what is missing, change nothing
+#
+# Exit codes: 0 done, 3 build packages missing (the command to install them is
+# printed; this script never runs sudo), 1 anything else failed.
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+prefix="$HOME/.local"
+plugins="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
+plugin="$plugins/mariobox.squeak"
+
+say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+
+command -v omarchy >/dev/null || { echo "This is not an Omarchy system (no omarchy command)." >&2; exit 1; }
+
+packages=(base-devel cmake qt6-base qt6-declarative qt6-svg rsync)
+missing="$(pacman -T "${packages[@]}" 2>/dev/null || true)"
+if [[ -n "$missing" ]]; then
+  echo "Missing packages: $(echo $missing)" >&2
+  echo "Install them with:  sudo pacman -S --needed $(echo $missing)" >&2
+  exit 3
+fi
+if [[ "${1:-}" == "--check" ]]; then
+  echo "Everything needed to build Squeak is installed."
+  exit 0
+fi
+
+say "Building and testing"
+"$root/bin/test"
+
+say "Installing the app into $prefix"
+cmake --install "$root/build" --prefix "$prefix"
+
+say "Installing the bar panel into $plugin"
+mkdir -p "$plugins"
+rsync -a --delete "$root/bar-widget/" "$plugin/"
+omarchy plugin validate "$plugin"
+
+say "Putting it on the bar"
+omarchy bar put mariobox.squeak --section right
+
+# A plugin with new files only loads in a fresh shell.
+say "Restarting the Omarchy shell"
+omarchy restart shell >/dev/null 2>&1 || echo "Restart the shell yourself: omarchy restart shell" >&2
+
+# The panel runs `squeak`, so the shell must find it on its PATH.
+if ! command -v squeak >/dev/null || [[ "$(command -v squeak)" != "$prefix/bin/squeak" ]]; then
+  echo "Note: $prefix/bin is not first on PATH; the panel may not find squeak until it is." >&2
+fi
+say "Done. Click the mouse icon in the bar; right-click opens the full Squeak window."
