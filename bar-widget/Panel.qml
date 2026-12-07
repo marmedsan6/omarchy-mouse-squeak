@@ -179,14 +179,7 @@ Panel {
   property string openDropdown: ""
   property var dropdownRows: ({})
 
-  readonly property var cursorRows: {
-    if (!settings) return ["more"]
-    var rows = []
-    if (squeakMice.length > 1) rows.push("mouse")
-    rows.push("speed", "scroll", "acceleration", "naturalScroll", "leftHanded",
-              "button.middle", "button.back", "button.forward", "button.extra", "thumbWheel", "more")
-    return rows
-  }
+  readonly property var cursorRows: Model.cursorRows(!!settings, squeakMice.length)
   onCursorRowsChanged: if (cursorRows.indexOf(cursorRow) < 0) cursorRow = cursorRows[0]
 
   function setCursor(key) {
@@ -196,30 +189,15 @@ Panel {
   }
 
   function moveCursor(dy) {
-    var i = cursorRows.indexOf(cursorRow)
-    cursorRow = cursorRows[Math.max(0, Math.min(cursorRows.length - 1, (i < 0 ? 0 : i) + dy))]
+    cursorRow = Model.movedCursor(cursorRows, cursorRow, dy)
     if (cursorRow === cursorRows[0] && panelFlick) panelFlick.contentY = 0
   }
 
-  function stepOption(what, options, dx) {
-    var value = what.indexOf("button.") === 0 ? settings.buttons[what.slice(7)] : settings[what]
-    var ids = options.map(function(o) { return o.value })
-    var i = ids.indexOf(value)
-    change(what, ids[Math.max(0, Math.min(ids.length - 1, (i < 0 ? 0 : i) + dx))])
-  }
-
   function adjustCursor(dx) {
-    if (!settings) return
-    switch (cursorRow) {
-    case "mouse": selectMouse(dx); break
-    case "speed": change("sensitivity", Math.max(-1, Math.min(1, Math.round((settings.sensitivity + dx * 0.05) * 20) / 20))); break
-    case "scroll": change("scrollFactor", Math.max(0.2, Math.min(3, Math.round((settings.scrollFactor + dx * 0.1) * 10) / 10))); break
-    case "acceleration": case "naturalScroll": case "leftHanded": change(cursorRow, dx > 0); break
-    case "thumbWheel": stepOption("thumbWheel", wheelOptions, dx); break
-    case "more": break
-    default:
-      if (cursorRow.indexOf("button.") === 0) stepOption(cursorRow, actionOptions(""), dx)
-    }
+    var step = Model.adjusted(cursorRow, settings, dx)
+    if (!step) return
+    if (step.selectMouse !== undefined) selectMouse(step.selectMouse)
+    else change(step.what, step.value)
   }
 
   function activateCursor() {
@@ -655,11 +633,19 @@ Panel {
             }
 
             DropdownRow {
-              rowKey: "thumbWheel"
-              label: strings.t("button.thumbWheel")
-              value: root.settings ? root.settings.thumbWheel : "default"
+              rowKey: "thumbWheelLeft"
+              label: strings.t("button.thumbWheelLeft")
+              value: root.settings ? root.settings.thumbWheelLeft : "default"
               options: root.wheelOptions
-              onPicked: function(v) { root.change("thumbWheel", v) }
+              onPicked: function(v) { root.change("thumbWheelLeft", v) }
+            }
+
+            DropdownRow {
+              rowKey: "thumbWheelRight"
+              label: strings.t("button.thumbWheelRight")
+              value: root.settings ? root.settings.thumbWheelRight : "default"
+              options: root.wheelOptions
+              onPicked: function(v) { root.change("thumbWheelRight", v) }
             }
           }
 

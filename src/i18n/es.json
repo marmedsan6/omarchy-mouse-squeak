@@ -47,7 +47,7 @@
   "Play or pause": "Reproducir o pausar",
   "Plug one in or turn it on, and it shows up here.": "Conecta uno o enciéndelo y aparecerá aquí.",
   "Pointer": "Puntero",
-  "Press a button or roll the thumb wheel over this window and its row lights up. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Pulsa un botón o gira la rueda del pulgar sobre esta ventana y su fila se ilumina. Uno con su función habitual sigue funcionando como antes, como atrás y adelante en un navegador. El botón de gestos bajo el pulgar solo habla con el software del fabricante, así que Linux nunca lo ve.",
+  "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Pulsa un botón, o gira la rueda del pulgar en cualquier dirección, sobre esta ventana y su fila se ilumina. Cada dirección de la rueda del pulgar tiene su propia acción. Uno con su función habitual sigue funcionando como antes, como atrás y adelante en un navegador. El botón de gestos bajo el pulgar solo habla con el software del fabricante, así que Linux nunca lo ve.",
   "Previous or next track": "Pista anterior o siguiente",
   "Previous track": "Pista anterior",
   "Previous workspace": "Escritorio anterior",
@@ -68,6 +68,7 @@
   "Squeak sets up your mouse through Hyprland's hyprctl, which said: %1": "Squeak configura tu ratón mediante hyprctl de Hyprland, que respondió: %1",
   "Switch workspace": "Cambiar de escritorio",
   "There is no %1, so Hyprland forgets these settings when it restarts.": "No existe %1, así que Hyprland olvida estos ajustes al reiniciarse.",
-  "Thumb wheel": "Rueda del pulgar",
+  "Thumb wheel left": "Rueda del pulgar izquierda",
+  "Thumb wheel right": "Rueda del pulgar derecha",
   "Undo": "Deshacer"
 }

@@ -269,10 +269,16 @@ void Backend::setLeftHanded(bool on) {
     change("left", [on](MouseSettings &s) { s.leftHanded = on; });
 }
 
-void Backend::setThumbWheel(const QString &action) {
+void Backend::setThumbWheelLeft(const QString &action) {
     if (!MouseSettings::thumbWheelIds().contains(action))
         return;
-    change("thumbWheel", [&](MouseSettings &s) { s.thumbWheel = action; });
+    change("thumbWheelLeft", [&](MouseSettings &s) { s.thumbWheelLeft = action; });
+}
+
+void Backend::setThumbWheelRight(const QString &action) {
+    if (!MouseSettings::thumbWheelIds().contains(action))
+        return;
+    change("thumbWheelRight", [&](MouseSettings &s) { s.thumbWheelRight = action; });
 }
 
 void Backend::nudgeSensitivity(int steps) { setSensitivity(sensitivity() + steps * 0.05); }

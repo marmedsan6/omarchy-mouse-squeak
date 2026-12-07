@@ -28,7 +28,7 @@ ApplicationWindow {
     // while a command is typed, nor while a button's menu is open.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem.objectName.indexOf("command") === 0
     readonly property bool menuOpen: middleRow.menuOpen || backRow.menuOpen || forwardRow.menuOpen
-        || extraRow.menuOpen || thumbRow.menuOpen
+        || extraRow.menuOpen || thumbLeftRow.menuOpen || thumbRightRow.menuOpen
 
     // The control last used over the window, lit for a moment in its row.
     property string litControl: ""
@@ -95,7 +95,8 @@ ApplicationWindow {
     Shortcut { sequence: "2"; enabled: win.editing; onActivated: backRow.openMenu() }
     Shortcut { sequence: "3"; enabled: win.editing; onActivated: forwardRow.openMenu() }
     Shortcut { sequence: "4"; enabled: win.editing; onActivated: extraRow.openMenu() }
-    Shortcut { sequence: "5"; enabled: win.editing; onActivated: thumbRow.openMenu() }
+    Shortcut { sequence: "5"; enabled: win.editing; onActivated: thumbLeftRow.openMenu() }
+    Shortcut { sequence: "6"; enabled: win.editing; onActivated: thumbRightRow.openMenu() }
     Shortcut { sequence: "M"; enabled: win.keys && backend.mice.length > 1; onActivated: backend.nextMouse() }
     Shortcut { sequence: "R"; enabled: win.editing && !backend.isDefault; onActivated: backend.reset() }
     Shortcut {
@@ -214,17 +215,21 @@ ApplicationWindow {
         }
     }
 
-    // One control of the mouse and what it does: a button, or the thumb wheel.
-    // It lights up while that control is used over the window, so the user
-    // can tell which physical button is which.
+    // One control of the mouse and what it does: a button, or one direction of
+    // the thumb wheel. It lights up while that control is used over the
+    // window, so the user can tell which physical button is which.
     component ButtonRow: Rectangle {
         id: buttonRow
         property string button
         property string label
         property string key
         property bool wheel: false
+        // For a wheel row, "left" or "right"; empty for a button.
+        property string wheelDirection: ""
         readonly property bool menuOpen: combo.popup.visible
-        readonly property string action: wheel ? backend.thumbWheel : (backend.buttonActions[button] || "default")
+        readonly property string action: wheel
+            ? (wheelDirection === "right" ? backend.thumbWheelRight : backend.thumbWheelLeft)
+            : (backend.buttonActions[button] || "default")
         readonly property bool lit: win.litControl === button
         implicitHeight: rowColumn.implicitHeight + 8
         radius: Math.min(4, theme.radius)
@@ -266,10 +271,14 @@ ApplicationWindow {
                     valueRole: "id"
                     currentIndex: model.findIndex(entry => entry.id === buttonRow.action)
                     onActivated: {
-                        if (buttonRow.wheel)
-                            backend.thumbWheel = currentValue
-                        else
+                        if (buttonRow.wheel) {
+                            if (buttonRow.wheelDirection === "right")
+                                backend.thumbWheelRight = currentValue
+                            else
+                                backend.thumbWheelLeft = currentValue
+                        } else {
                             backend.setButtonAction(buttonRow.button, currentValue)
+                        }
                         if (currentValue === "command")
                             Qt.callLater(() => commandField.forceActiveFocus())
                         else
@@ -316,8 +325,12 @@ ApplicationWindow {
                 : mouse.button === Qt.BackButton ? "back"
                 : mouse.button === Qt.ForwardButton ? "forward" : "extra")
             onWheel: wheel => {
-                if (wheel.angleDelta.x !== 0 && wheel.angleDelta.y === 0)
-                    win.light("thumb")
+                if (wheel.angleDelta.x !== 0 && wheel.angleDelta.y === 0) {
+                    // A roll to the right reports a positive x. If the wheel
+                    // feels inverted on this mouse, this is the one line to
+                    // flip: swap "thumbRight" and "thumbLeft" here.
+                    win.light(wheel.angleDelta.x > 0 ? "thumbRight" : "thumbLeft")
+                }
                 wheel.accepted = false
             }
         }
@@ -642,13 +655,24 @@ ApplicationWindow {
                                     key: "4"
                                 }
                                 ButtonRow {
-                                    id: thumbRow
-                                    objectName: "thumb"
+                                    id: thumbLeftRow
+                                    objectName: "thumbLeft"
                                     Layout.fillWidth: true
-                                    button: "thumb"
+                                    button: "thumbLeft"
                                     wheel: true
-                                    label: qsTr("Thumb wheel")
+                                    wheelDirection: "left"
+                                    label: qsTr("Thumb wheel left")
                                     key: "5"
+                                }
+                                ButtonRow {
+                                    id: thumbRightRow
+                                    objectName: "thumbRight"
+                                    Layout.fillWidth: true
+                                    button: "thumbRight"
+                                    wheel: true
+                                    wheelDirection: "right"
+                                    label: qsTr("Thumb wheel right")
+                                    key: "6"
                                 }
                                 Label {
                                     Layout.fillWidth: true
@@ -656,7 +680,7 @@ ApplicationWindow {
                                     wrapMode: Text.Wrap
                                     color: win.muted
                                     font.pixelSize: 12
-                                    text: qsTr("Press a button or roll the thumb wheel over this window and its row lights up. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.")
+                                    text: qsTr("Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.")
                                 }
                             }
                         }
@@ -722,7 +746,7 @@ ApplicationWindow {
                     { keys: "N", action: qsTr("Natural scrolling on or off") },
                     { keys: "L", action: qsTr("Left-handed on or off") },
                     { keys: "1 2 3 4", action: qsTr("Choose what a button does") },
-                    { keys: "5", action: qsTr("Choose what the thumb wheel does") },
+                    { keys: "5 6", action: qsTr("Choose what the thumb wheel does") },
                     { keys: "M", action: qsTr("Next mouse") },
                     { keys: "K", action: qsTr("Keep the settings after Hyprland restarts") },
                     { keys: "R", action: qsTr("Reset this mouse to Hyprland's settings") },

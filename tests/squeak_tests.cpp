@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -12,7 +13,9 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QWheelEvent>
 #include <QtTest>
 
 #include <memory>
@@ -62,6 +65,62 @@ QString fakeHyprctl(const QString &directory) {
 QByteArray readAll(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// Runs Squeak's generated loader with a stub Hyprland and returns what it
+// bound the thumb wheel's two directions to, as "left=…\nright=…". The loader
+// is the real one for a settings file with `settings` in it, so the binds it
+// makes are checked, not only the text it is made of.
+QString luaBinds(const QString &interpreter, const QByteArray &settings) {
+    QTemporaryDir dir;
+    const QString data = dir.filePath("mouse-settings");
+    write(data, settings);
+    const QString loader = dir.filePath("squeak.lua");
+    write(loader, Settings::loaderLua(data).toUtf8());
+    const QString harness = dir.filePath("harness.lua");
+    write(harness, R"lua(-- Squeak's loader with Hyprland stubbed out: it records every bind and
+-- prints the two thumb wheel dispatchers it was given.
+local bound = {}
+local function stub(kind, extra)
+  return { kind = kind, extra = extra }
+end
+hl = {
+  unbind = function(key) end,
+  bind = function(key, dispatcher) bound[key] = dispatcher end,
+  device = function(settings) end,
+  dsp = {
+    focus = function(where) return stub("focus", where) end,
+    exec_cmd = function(command) return stub("exec", command) end,
+    window = {
+      close = function() return stub("close") end,
+      fullscreen = function() return stub("fullscreen") end,
+      float = function() return stub("float") end
+    },
+    workspace = { toggle_special = function() return stub("scratchpad") end }
+  }
+}
+dofile(arg[1])
+local function describe(d)
+  if d == nil then return "unbound" end
+  if type(d) == "function" then return "noop" end
+  if d.kind == "focus" then
+    if d.extra.workspace then return "focus workspace " .. d.extra.workspace end
+    return "focus direction " .. tostring(d.extra.direction)
+  end
+  if d.kind == "exec" then return "exec " .. d.extra end
+  return d.kind
+end
+print("left=" .. describe(bound.mouse_left))
+print("right=" .. describe(bound.mouse_right))
+)lua");
+    QProcess lua;
+    lua.setWorkingDirectory(dir.path());
+    lua.start(interpreter, {harness, loader});
+    if (!lua.waitForStarted(5000) || !lua.waitForFinished(5000))
+        return "did not run: " + lua.errorString();
+    if (lua.exitStatus() != QProcess::NormalExit || lua.exitCode() != 0)
+        return "failed: " + QString::fromUtf8(lua.readAllStandardError()).trimmed();
+    return QString::fromUtf8(lua.readAllStandardOutput()).trimmed();
 }
 
 // Hyprland's pointer devices as `hyprctl -j devices` lists them on a desk
@@ -282,7 +341,8 @@ private slots:
         mx.buttons["back"] = {"workspace_previous", {}};
         mx.buttons["forward"] = {"command", "notify-send 'one\ntwo'"};
         mx.buttons["extra"] = {"screenshot", {}};
-        mx.thumbWheel = "volume";
+        mx.thumbWheelLeft = "volume";
+        mx.thumbWheelRight = "tracks";
         QMap<QString, MouseSettings> mice{{"logitech-mx-master-3s", mx}, {"bad\tname", MouseSettings()}};
         QString error;
         const QString path = dir.filePath("deep/folder/mouse-settings");
@@ -296,6 +356,63 @@ private slots:
         QVERIFY(read.value("logitech-mx-master-3s") == expected);
     }
 
+    void settingsWriteTheLegacyThumbWheelOnlyWhileBothDirectionsAgree() {
+        QTemporaryDir dir;
+        MouseSettings both;
+        both.thumbWheelLeft = both.thumbWheelRight = "volume";
+        MouseSettings split;
+        split.thumbWheelLeft = "workspaces";
+        split.thumbWheelRight = "tracks";
+        QString error;
+        const QString path = dir.filePath("mouse-settings");
+        QVERIFY2(Settings::write(path, {{"both", both}, {"split", split}}, &error), qPrintable(error));
+        const QByteArray text = readAll(path);
+        // Old Squeak reads one thumb_wheel line; new files keep it while it
+        // still says the same thing as both directions.
+        QCOMPARE(text.count("both\tthumb_wheel\t"), 1);
+        QVERIFY(text.contains("both\tthumb_wheel\tvolume\n"));
+        // When the directions differ there is no single value to write.
+        QVERIFY(!text.contains("split\tthumb_wheel\t"));
+        const auto read = Settings::read(path);
+        QVERIFY(read.value("both") == both);
+        QVERIFY(read.value("split") == split);
+    }
+
+    void settingsMigrateTheLegacyThumbWheel() {
+        QTemporaryDir dir;
+        QVERIFY(write(dir.filePath("s"),
+                      // The old single setting fills both directions.
+                      "a\tthumb_wheel\tvolume\n"
+                      // A new key beside it wins for its own direction only.
+                      "b\tthumb_wheel_left\tworkspaces\n"
+                      "b\tthumb_wheel\ttracks\n"
+                      // However the lines are ordered, the new keys win.
+                      "c\tthumb_wheel\ttracks\n"
+                      "c\tthumb_wheel_right\tnothing\n"
+                      "c\tthumb_wheel_left\tvolume\n"
+                      "d\tthumb_wheel_left\tworkspaces\n"
+                      "d\tthumb_wheel_right\ttracks\n"
+                      "d\tthumb_wheel\tvolume\n"
+                      // An invalid new value is ignored, not a claim on the key.
+                      "e\tthumb_wheel_left\trockets\n"
+                      "e\tthumb_wheel_right\ttracks\n"
+                      "f\tthumb_wheel_left\trockets\n"
+                      "f\tthumb_wheel\tvolume\n"));
+        const auto mice = Settings::read(dir.filePath("s"));
+        QCOMPARE(mice.value("a").thumbWheelLeft, QString("volume"));
+        QCOMPARE(mice.value("a").thumbWheelRight, QString("volume"));
+        QCOMPARE(mice.value("b").thumbWheelLeft, QString("workspaces"));
+        QCOMPARE(mice.value("b").thumbWheelRight, QString("tracks"));
+        QCOMPARE(mice.value("c").thumbWheelLeft, QString("volume"));
+        QCOMPARE(mice.value("c").thumbWheelRight, QString("nothing"));
+        QCOMPARE(mice.value("d").thumbWheelLeft, QString("workspaces"));
+        QCOMPARE(mice.value("d").thumbWheelRight, QString("tracks"));
+        QCOMPARE(mice.value("e").thumbWheelLeft, QString("default"));
+        QCOMPARE(mice.value("e").thumbWheelRight, QString("tracks"));
+        QCOMPARE(mice.value("f").thumbWheelLeft, QString("volume"));
+        QCOMPARE(mice.value("f").thumbWheelRight, QString("volume"));
+    }
+
     void settingsSkipWhatTheyDontUnderstand() {
         QTemporaryDir dir;
         QVERIFY(write(dir.filePath("s"), "# comment\n"
@@ -306,6 +423,8 @@ private slots:
                                          "m\tbutton.middle\tscreenshot\n"
                                          "m\tleft_handed\ttrue\n"
                                          "m\tthumb_wheel\tlaunch_rockets\n"
+                                         "m\tthumb_wheel_left\tlaunch_rockets\n"
+                                         "m\tthumb_wheel_right\tlaunch_rockets\n"
                                          "not a setting\n"));
         const MouseSettings m = Settings::read(dir.filePath("s")).value("m");
         QCOMPARE(m.sensitivity, 1.0);
@@ -313,7 +432,8 @@ private slots:
         QCOMPARE(m.buttons.value("back").action, QString("default"));
         QCOMPARE(m.buttons.value("middle").action, QString("screenshot"));
         QVERIFY(m.leftHanded);
-        QCOMPARE(m.thumbWheel, QString("default"));
+        QCOMPARE(m.thumbWheelLeft, QString("default"));
+        QCOMPARE(m.thumbWheelRight, QString("default"));
         QVERIFY(!Settings::read(dir.filePath("s")).contains("# comment"));
         QVERIFY(Settings::read(dir.filePath("missing")).isEmpty());
     }
@@ -335,10 +455,53 @@ private slots:
             if (id != "default")
                 QVERIFY2(lua.contains("  " + id + " = function()"), qPrintable(id));
         QVERIFY(lua.contains("extra = \"mouse:277\""));
-        QVERIFY(lua.contains("hl.bind(\"mouse_left\"") && lua.contains("hl.bind(\"mouse_right\""));
+        // Each direction has its own setting, and both ways still bind.
+        QVERIFY(lua.contains("bindWheel(\"mouse_left\", settings.thumb_wheel_left"));
+        QVERIFY(lua.contains("bindWheel(\"mouse_right\", settings.thumb_wheel_right"));
+        QVERIFY(lua.contains("hl.bind(key"));
         // The data is read with a pattern, never loaded as code.
         QVERIFY(!lua.contains("load(") && !lua.contains("loadstring"));
         QVERIFY(lua.contains("hl.unbind(key)"));
+    }
+
+    void loaderBindsTheThumbWheelDirectionsIndependently() {
+        QString interpreter = QStandardPaths::findExecutable("lua");
+        if (interpreter.isEmpty())
+            interpreter = QStandardPaths::findExecutable("luajit");
+        if (interpreter.isEmpty()) {
+            // Without a Lua there is no way to run the loader: check its text
+            // instead, and say so rather than pass silently.
+            QWARN("Neither lua nor luajit is installed: checking the loader's text only, not its binds");
+            const QString lua = Settings::loaderLua("/x");
+            QVERIFY(lua.contains(
+                "bindWheel(\"mouse_left\", settings.thumb_wheel_left or settings.thumb_wheel, 1, name)"));
+            QVERIFY(lua.contains(
+                "bindWheel(\"mouse_right\", settings.thumb_wheel_right or settings.thumb_wheel, 2, name)"));
+            QVERIFY(lua.contains("select(direction, wheel())"));
+            return;
+        }
+
+        // Left is workspace previous and right is media next: two different
+        // actions, each bound to its own direction, neither the same nor swapped.
+        QCOMPARE(luaBinds(interpreter, "mouse\tthumb_wheel_left\tworkspaces\n"
+                                       "mouse\tthumb_wheel_right\ttracks\n"),
+                 QString("left=focus workspace m-1\nright=exec omarchy-shell media next"));
+        // A file written by an old Squeak binds both directions the same.
+        QCOMPARE(luaBinds(interpreter, "mouse\tthumb_wheel\tvolume\n"),
+                 QString("left=exec omarchy-audio-output-volume lower\n"
+                         "right=exec omarchy-audio-output-volume raise"));
+        // "default" leaves that direction to Hyprland, and only that one.
+        QCOMPARE(luaBinds(interpreter, "mouse\tthumb_wheel_left\tdefault\n"
+                                       "mouse\tthumb_wheel_right\tworkspaces\n"),
+                 QString("left=unbound\nright=focus workspace m+1"));
+        // "nothing" binds a no-op, which is not the same as no bind.
+        QCOMPARE(luaBinds(interpreter, "mouse\tthumb_wheel_left\tnothing\n"
+                                       "mouse\tthumb_wheel_right\tdefault\n"),
+                 QString("left=noop\nright=unbound"));
+        // A new key beside a legacy line wins for its own direction.
+        QCOMPARE(luaBinds(interpreter, "mouse\tthumb_wheel\tvolume\n"
+                                       "mouse\tthumb_wheel_left\tworkspaces\n"),
+                 QString("left=focus workspace m-1\nright=exec omarchy-audio-output-volume raise"));
     }
 
     void loaderIsWrittenOnlyWhenItChanges() {
@@ -482,15 +645,19 @@ private slots:
         backend.setButtonAction("back", "format_disk");
         backend.setButtonAction("side", "screenshot");
         backend.setButtonAction("extra", "omarchy_menu");
-        backend.setThumbWheel("workspaces");
-        backend.setThumbWheel("launch_rockets");
+        backend.setThumbWheelLeft("workspaces");
+        backend.setThumbWheelLeft("launch_rockets");
+        backend.setThumbWheelRight("volume");
+        backend.setThumbWheelRight("launch_rockets");
         const MouseSettings saved = Settings::read(rig.paths.data).value("logitech-mx-master-3s");
         QCOMPARE(saved.sensitivity, 0.6);
         QCOMPARE(saved.buttons.value("back").action, QString("workspace_previous"));
         QCOMPARE(backend.buttonActions().value("back").toString(), QString("workspace_previous"));
         QCOMPARE(saved.buttons.value("extra").action, QString("omarchy_menu"));
-        QCOMPARE(saved.thumbWheel, QString("workspaces"));
-        QCOMPARE(backend.thumbWheel(), QString("workspaces"));
+        QCOMPARE(saved.thumbWheelLeft, QString("workspaces"));
+        QCOMPARE(saved.thumbWheelRight, QString("volume"));
+        QCOMPARE(backend.thumbWheelLeft(), QString("workspaces"));
+        QCOMPARE(backend.thumbWheelRight(), QString("volume"));
 
         // Changes in a row reach Hyprland as one apply of the loader.
         const QString apply = "eval dofile(" + Settings::luaQuote(rig.paths.loader) + ")";
@@ -539,6 +706,21 @@ private slots:
         QCOMPARE(backend.scrollFactor(), MouseSettings::maxScroll);
     }
 
+    void backendUndoesEachThumbWheelDirectionOnItsOwn() {
+        Rig rig;
+        Backend &backend = *rig.backend;
+        QTRY_VERIFY(backend.ready());
+        QTRY_COMPARE(backend.sensitivity(), 0.25);
+        backend.setThumbWheelLeft("workspaces");
+        backend.setThumbWheelRight("volume");
+        backend.undo();
+        QCOMPARE(backend.thumbWheelRight(), QString("default"));
+        QCOMPARE(backend.thumbWheelLeft(), QString("workspaces"));
+        backend.undo();
+        QCOMPARE(backend.thumbWheelLeft(), QString("default"));
+        QVERIFY(!backend.canUndo());
+    }
+
     void backendKeepsSettingsAfterARestartOnlyWhenAsked() {
         Rig rig;
         Backend &backend = *rig.backend;
@@ -565,6 +747,8 @@ private slots:
                                    dir.filePath("hyprland.lua"), dir.filePath("sys")};
         MouseSettings mx;
         mx.leftHanded = true;
+        mx.thumbWheelLeft = "workspaces";
+        mx.thumbWheelRight = "volume";
         mx.buttons["back"].action = "screenshot";
         QString error;
         QVERIFY(Settings::write(paths.data, {{"logitech-mx-master-3s", mx}}, &error));
@@ -579,12 +763,27 @@ private slots:
         // A mouse never set up shows Hyprland's own settings.
         QCOMPARE(r83.value("settings").toObject().value("sensitivity").toDouble(), 0.25);
         QCOMPARE(master.value("name").toString(), QString("Logitech MX Master 3S"));
-        QCOMPARE(master.value("settings").toObject().value("leftHanded").toBool(), true);
-        QCOMPARE(master.value("settings").toObject().value("buttons").toObject().value("back").toString(),
+        const QJsonObject masterSettings = master.value("settings").toObject();
+        QCOMPARE(masterSettings.value("leftHanded").toBool(), true);
+        QCOMPARE(masterSettings.value("thumbWheelLeft").toString(), QString("workspaces"));
+        QCOMPARE(masterSettings.value("thumbWheelRight").toString(), QString("volume"));
+        // The old single field is only meaningful while both directions agree.
+        QCOMPARE(masterSettings.value("thumbWheel").toString(), QString("default"));
+        QCOMPARE(masterSettings.value("buttons").toObject().value("back").toString(),
                  QString("screenshot"));
         // Asking changes nothing.
         QVERIFY(!QFile::exists(paths.loader));
         QVERIFY(calls(dir.path(), "eval").isEmpty());
+    }
+
+    void cliJsonKeepsTheLegacyThumbWheel() {
+        MouseSettings s;
+        s.thumbWheelLeft = s.thumbWheelRight = "volume";
+        QCOMPARE(Cli::toJson(s).value("thumbWheel").toString(), QString("volume"));
+        s.thumbWheelRight = "tracks";
+        QCOMPARE(Cli::toJson(s).value("thumbWheel").toString(), QString("default"));
+        QCOMPARE(Cli::toJson(s).value("thumbWheelLeft").toString(), QString("volume"));
+        QCOMPARE(Cli::toJson(s).value("thumbWheelRight").toString(), QString("tracks"));
     }
 
     void cliSavesAndAppliesOneSetting() {
@@ -608,6 +807,18 @@ private slots:
         QCOMPARE(Settings::read(paths.data).value("logitech-mx-master-3s").buttons.value("extra").action,
                  QString("play_pause"));
 
+        // The thumb wheel's directions are independent, and the legacy key
+        // still sets both.
+        QCOMPARE(Cli::set(paths, hyprctl, "logitech-mx-master-3s", "thumb_wheel_left", "workspaces", &code), QString());
+        QCOMPARE(Cli::set(paths, hyprctl, "logitech-mx-master-3s", "thumb_wheel_right", "volume", &code), QString());
+        saved = Settings::read(paths.data).value("logitech-mx-master-3s");
+        QCOMPARE(saved.thumbWheelLeft, QString("workspaces"));
+        QCOMPARE(saved.thumbWheelRight, QString("volume"));
+        QCOMPARE(Cli::set(paths, hyprctl, "logitech-mx-master-3s", "thumb_wheel", "tracks", &code), QString());
+        saved = Settings::read(paths.data).value("logitech-mx-master-3s");
+        QCOMPARE(saved.thumbWheelLeft, QString("tracks"));
+        QCOMPARE(saved.thumbWheelRight, QString("tracks"));
+
         // Bad requests change nothing.
         const QByteArray before = readAll(paths.data);
         for (const QStringList &bad : QList<QStringList>{{"logitech-mx-master-3s", "button.back", "command"},
@@ -615,6 +826,8 @@ private slots:
                                                          {"logitech-mx-master-3s", "sensitivity", "nan"},
                                                          {"logitech-mx-master-3s", "left_handed", "yes"},
                                                          {"logitech-mx-master-3s", "thumb_wheel", "rockets"},
+                                                         {"logitech-mx-master-3s", "thumb_wheel_left", "rockets"},
+                                                         {"logitech-mx-master-3s", "thumb_wheel_right", "rockets"},
                                                          {"logitech-mx-master-3s", "format", "disk"},
                                                          {"evil\tname", "left_handed", "true"},
                                                          {"evil\nname", "left_handed", "true"},
@@ -920,17 +1133,32 @@ private slots:
         QTRY_VERIFY(!popup->property("visible").toBool());
         QCOMPARE(backend.buttonActions().value("back").toString(), QString("workspace_previous"));
 
-        // 5 opens the thumb wheel's menu, which has the wheel's own actions.
-        auto *thumbCombo = item(content, "thumbCombo");
-        QVERIFY(thumbCombo);
+        // 5 opens the left thumb wheel's menu, which has the wheel's actions.
+        auto *thumbLeftCombo = item(content, "thumbLeftCombo");
+        QVERIFY(thumbLeftCombo);
         QTest::keyClick(window, Qt::Key_5);
-        auto *thumbPopup = thumbCombo->property("popup").value<QObject *>();
-        QTRY_VERIFY(thumbPopup->property("opened").toBool());
+        auto *thumbLeftPopup = thumbLeftCombo->property("popup").value<QObject *>();
+        QTRY_VERIFY(thumbLeftPopup->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
-        QTRY_VERIFY(!thumbPopup->property("visible").toBool());
-        QCOMPARE(backend.thumbWheel(), QString("workspaces"));
+        QTRY_VERIFY(!thumbLeftPopup->property("visible").toBool());
+        QCOMPARE(backend.thumbWheelLeft(), QString("workspaces"));
+        QCOMPARE(backend.thumbWheelRight(), QString("default"));
+
+        // 6 opens the right one, which changes only its own direction.
+        auto *thumbRightCombo = item(content, "thumbRightCombo");
+        QVERIFY(thumbRightCombo);
+        QTest::keyClick(window, Qt::Key_6);
+        auto *thumbRightPopup = thumbRightCombo->property("popup").value<QObject *>();
+        QTRY_VERIFY(thumbRightPopup->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!thumbRightPopup->property("visible").toBool());
+        QCOMPARE(backend.thumbWheelRight(), QString("windows"));
+        QCOMPARE(backend.thumbWheelLeft(), QString("workspaces"));
         QVERIFY(item(content, "extraCombo"));
 
         // A side button pressed over the window lights its row, and a left
@@ -974,6 +1202,59 @@ private slots:
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    void windowLightsTheThumbWheelRowThatRolled() {
+        // A sideways scroll reports its direction in angleDelta.x: positive to
+        // the right. That row lights, and only that one.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Rig rig;
+        Backend &backend = *rig.backend;
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTRY_VERIFY(backend.ready());
+
+        auto *left = item(window->contentItem(), "thumbLeft");
+        auto *right = item(window->contentItem(), "thumbRight");
+        QVERIFY(left && right);
+        // The wheel goes to the same catcher the mouse buttons go through.
+        QVERIFY(item(window->contentItem(), "buttonCatcher"));
+        QVERIFY(!left->property("lit").toBool());
+        QVERIFY(!right->property("lit").toBool());
+
+        auto roll = [&](int angle) {
+            const QPointF pos(20, 20);
+            QWheelEvent wheel(pos, window->mapToGlobal(pos.toPoint()), QPoint(), QPoint(angle, 0),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(window, &wheel);
+        };
+        roll(120);
+        QTRY_VERIFY(right->property("lit").toBool());
+        QVERIFY(!left->property("lit").toBool());
+        // The row dims by itself; then the other way lights the other row.
+        QTRY_VERIFY_WITH_TIMEOUT(!right->property("lit").toBool(), 3000);
+        roll(-120);
+        QTRY_VERIFY(left->property("lit").toBool());
+        QVERIFY(!right->property("lit").toBool());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QPair>
 #include <QSaveFile>
 #include <QTextStream>
 
@@ -47,7 +48,8 @@ QString oneLine(QString text) {
 bool MouseSettings::operator==(const MouseSettings &other) const {
     if (!nearly(sensitivity, other.sensitivity) || acceleration != other.acceleration
         || !nearly(scrollFactor, other.scrollFactor) || naturalScroll != other.naturalScroll
-        || leftHanded != other.leftHanded || thumbWheel != other.thumbWheel)
+        || leftHanded != other.leftHanded || thumbWheelLeft != other.thumbWheelLeft
+        || thumbWheelRight != other.thumbWheelRight)
         return false;
     for (const QString &id : buttonIds())
         if (!(buttons.value(id) == other.buttons.value(id)))
@@ -82,6 +84,10 @@ namespace Settings {
 
 QMap<QString, MouseSettings> read(const QString &path) {
     QMap<QString, MouseSettings> mice;
+    // Whether each direction was set by its own key. A legacy thumb_wheel
+    // line fills only what wasn't, so it can't overwrite a new key on this
+    // device however the lines are ordered.
+    QMap<QString, QPair<bool, bool>> thumbWheelSeen;
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return mice;
@@ -107,9 +113,24 @@ QMap<QString, MouseSettings> read(const QString &path) {
             mouse.naturalScroll = value == "true";
         } else if (key == "left_handed") {
             mouse.leftHanded = value == "true";
-        } else if (key == "thumb_wheel") {
-            if (MouseSettings::thumbWheelIds().contains(value))
-                mouse.thumbWheel = value;
+        } else if (key == "thumb_wheel_left" || key == "thumb_wheel_right" || key == "thumb_wheel") {
+            if (!MouseSettings::thumbWheelIds().contains(value))
+                continue;
+            QPair<bool, bool> &seen = thumbWheelSeen[fields[0]];
+            if (key == "thumb_wheel_left") {
+                mouse.thumbWheelLeft = value;
+                seen.first = true;
+            } else if (key == "thumb_wheel_right") {
+                mouse.thumbWheelRight = value;
+                seen.second = true;
+            } else {
+                // The old single setting, gone from new files but still read
+                // so an old one keeps working: it set both directions.
+                if (!seen.first)
+                    mouse.thumbWheelLeft = value;
+                if (!seen.second)
+                    mouse.thumbWheelRight = value;
+            }
         } else if (key.startsWith("button.")) {
             const QString button = key.mid(7);
             if (MouseSettings::buttonIds().contains(button) && MouseSettings::actionIds().contains(value))
@@ -136,7 +157,11 @@ bool write(const QString &path, const QMap<QString, MouseSettings> &mice, QStrin
         text += prefix + "scroll_factor\t" + number(m.scrollFactor) + '\n';
         text += prefix + "natural_scroll\t" + (m.naturalScroll ? "true" : "false") + '\n';
         text += prefix + "left_handed\t" + (m.leftHanded ? "true" : "false") + '\n';
-        text += prefix + "thumb_wheel\t" + m.thumbWheel + '\n';
+        text += prefix + "thumb_wheel_left\t" + m.thumbWheelLeft + '\n';
+        text += prefix + "thumb_wheel_right\t" + m.thumbWheelRight + '\n';
+        // Old Squeak versions read one setting for both directions.
+        if (m.thumbWheelLeft == m.thumbWheelRight)
+            text += prefix + "thumb_wheel\t" + m.thumbWheelLeft + '\n';
         for (const QString &button : MouseSettings::buttonIds()) {
             const ButtonAction action = m.buttons.value(button);
             text += prefix + "button." + button + '\t' + action.action + '\n';
@@ -263,15 +288,22 @@ for _, name in ipairs(order) do
     end
   end
 
-  local wheel = wheels[settings.thumb_wheel]
-  if wheel then
-    local left, right = wheel()
+  -- Each direction of the thumb wheel is its own setting. "default" has no
+  -- entry in wheels, so the mouse keeps scrolling sideways as it always did;
+  -- "nothing" binds a no-op. select picks that direction out of the pair.
+  local function bindWheel(key, action, direction, name)
+    local wheel = wheels[action]
+    if not wheel then
+      return
+    end
+    local dispatcher = select(direction, wheel())
     local device = { inclusive = true, list = { name } }
-    hl.bind("mouse_left", left, { description = "Squeak: thumb wheel", device = device })
-    hl.bind("mouse_right", right, { description = "Squeak: thumb wheel", device = device })
-    _G.squeak_bound["mouse_left"] = true
-    _G.squeak_bound["mouse_right"] = true
+    hl.bind(key, dispatcher, { description = "Squeak: thumb wheel", device = device })
+    _G.squeak_bound[key] = true
   end
+  -- A file written by an old Squeak has only thumb_wheel; it set both ways.
+  bindWheel("mouse_left", settings.thumb_wheel_left or settings.thumb_wheel, 1, name)
+  bindWheel("mouse_right", settings.thumb_wheel_right or settings.thumb_wheel, 2, name)
 end
 )lua")
         .arg(luaQuote(dataPath));

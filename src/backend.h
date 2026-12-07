@@ -33,7 +33,8 @@ class Backend : public QObject {
     Q_PROPERTY(double scrollFactor READ scrollFactor WRITE setScrollFactor NOTIFY settingsChanged)
     Q_PROPERTY(bool naturalScroll READ naturalScroll WRITE setNaturalScroll NOTIFY settingsChanged)
     Q_PROPERTY(bool leftHanded READ leftHanded WRITE setLeftHanded NOTIFY settingsChanged)
-    Q_PROPERTY(QString thumbWheel READ thumbWheel WRITE setThumbWheel NOTIFY settingsChanged)
+    Q_PROPERTY(QString thumbWheelLeft READ thumbWheelLeft WRITE setThumbWheelLeft NOTIFY settingsChanged)
+    Q_PROPERTY(QString thumbWheelRight READ thumbWheelRight WRITE setThumbWheelRight NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap buttonActions READ buttonActions NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap buttonCommands READ buttonCommands NOTIFY settingsChanged)
     Q_PROPERTY(bool isDefault READ isDefault NOTIFY settingsChanged)
@@ -80,8 +81,10 @@ public:
     void setNaturalScroll(bool on);
     bool leftHanded() const { return current().leftHanded; }
     void setLeftHanded(bool on);
-    QString thumbWheel() const { return current().thumbWheel; }
-    void setThumbWheel(const QString &action);
+    QString thumbWheelLeft() const { return current().thumbWheelLeft; }
+    void setThumbWheelLeft(const QString &action);
+    QString thumbWheelRight() const { return current().thumbWheelRight; }
+    void setThumbWheelRight(const QString &action);
     QVariantMap buttonActions() const;
     QVariantMap buttonCommands() const;
     bool isDefault() const { return current() == m_defaults; }
