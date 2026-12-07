@@ -103,13 +103,16 @@ function oneOf(value, ids, fallback) {
 function settings(raw) {
   var s = raw && typeof raw === "object" ? raw : {}
   var buttons = s.buttons && typeof s.buttons === "object" ? s.buttons : {}
+  // An older squeak only reports one thumbWheel for both directions.
+  var legacyWheel = oneOf(s.thumbWheel, wheelIds, "default")
   var out = {
     sensitivity: clamp(s.sensitivity, -1, 1, 0),
     scrollFactor: clamp(s.scrollFactor, 0.2, 3, 1),
     acceleration: s.acceleration !== false,
     naturalScroll: s.naturalScroll === true,
     leftHanded: s.leftHanded === true,
-    thumbWheel: oneOf(s.thumbWheel, wheelIds, "default"),
+    thumbWheelLeft: oneOf(s.thumbWheelLeft, wheelIds, legacyWheel),
+    thumbWheelRight: oneOf(s.thumbWheelRight, wheelIds, legacyWheel),
     buttons: {}
   }
   for (var i = 0; i < buttonIds.length; i++)
@@ -169,7 +172,8 @@ function setArgs(what, value) {
   case "acceleration": return ["accel_profile", value ? "adaptive" : "flat"]
   case "naturalScroll": return ["natural_scroll", value ? "true" : "false"]
   case "leftHanded": return ["left_handed", value ? "true" : "false"]
-  case "thumbWheel": return wheelIds.indexOf(value) >= 0 ? ["thumb_wheel", value] : null
+  case "thumbWheelLeft": return wheelIds.indexOf(value) >= 0 ? ["thumb_wheel_left", value] : null
+  case "thumbWheelRight": return wheelIds.indexOf(value) >= 0 ? ["thumb_wheel_right", value] : null
   }
   if (what.indexOf("button.") === 0 && buttonIds.indexOf(what.slice(7)) >= 0 && actionIds.indexOf(value) >= 0)
     return [what, value]
@@ -182,4 +186,48 @@ function withChange(s, what, value) {
   if (what.indexOf("button.") === 0) next.buttons[what.slice(7)] = value
   else next[what] = value
   return next
+}
+
+// ---- Panel keyboard cursor -------------------------------------------------
+
+// The rows j/k walk, in order: the mouse picker when there is more than one,
+// the settings, then "more". Without settings there is only "more".
+function cursorRows(hasSettings, mouseCount) {
+  if (!hasSettings) return ["more"]
+  var rows = []
+  if (mouseCount > 1) rows.push("mouse")
+  rows.push("speed", "scroll", "acceleration", "naturalScroll", "leftHanded",
+            "button.middle", "button.back", "button.forward", "button.extra",
+            "thumbWheelLeft", "thumbWheelRight", "more")
+  return rows
+}
+
+// The row `dy` away from `row`, kept inside the list; an unknown row starts
+// from the first.
+function movedCursor(rows, row, dy) {
+  var i = rows.indexOf(row)
+  return rows[Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + dy))]
+}
+
+// The value `dx` steps away from `value` in `ids`, kept at the ends; an
+// unknown value starts from the first.
+function stepped(what, value, ids, dx) {
+  var i = ids.indexOf(value)
+  return { what: what, value: ids[Math.max(0, Math.min(ids.length - 1, (i < 0 ? 0 : i) + dx))] }
+}
+
+// What h/l does to the row under the cursor: the setting and its new value,
+// or { selectMouse: step } for the mouse picker. null for a row that does not
+// adjust. Each thumb wheel row adjusts only its own direction.
+function adjusted(row, settings, dx) {
+  if (!settings) return null
+  switch (row) {
+  case "mouse": return { selectMouse: dx }
+  case "speed": return { what: "sensitivity", value: clamp(Math.round((settings.sensitivity + dx * 0.05) * 20) / 20, -1, 1, 0) }
+  case "scroll": return { what: "scrollFactor", value: clamp(Math.round((settings.scrollFactor + dx * 0.1) * 10) / 10, 0.2, 3, 1) }
+  case "acceleration": case "naturalScroll": case "leftHanded": return { what: row, value: dx > 0 }
+  case "thumbWheelLeft": case "thumbWheelRight": return stepped(row, settings[row], wheelIds, dx)
+  case "more": return null
+  }
+  return row.indexOf("button.") === 0 ? stepped(row, settings.buttons[row.slice(7)], actionIds, dx) : null
 }

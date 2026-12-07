@@ -40,7 +40,8 @@ Click the mouse icon in the bar for the panel; right-click it for the full windo
 | `A` | Acceleration on or off |
 | `N` | Natural scrolling on or off |
 | `L` | Left-handed on or off |
-| `1` `2` `3` | Choose what the middle, back or forward button does |
+| `1` `2` `3` `4` | Choose what the middle, back, forward or extra button does |
+| `5` `6` | Choose what the thumb wheel does, left or right |
 | `M` | Next mouse |
 | `K` | Keep the settings after Hyprland restarts |
 | `R` | Reset this mouse to Hyprland's settings |
@@ -50,7 +51,7 @@ Click the mouse icon in the bar for the panel; right-click it for the full windo
 
 ## Bar widget
 
-`bar-widget/` is an Omarchy shell plugin that puts your mouse's battery in the bar. It reads UPower, turns the warning color at 15% or less, and shows a bolt while charging. A click drops down a small panel, like Bluetooth's, with the essentials: which mouse, pointer and scroll speed, acceleration, natural scrolling, left-handed, and what each button and the thumb wheel do. It works with the mouse or the keyboard (`j`/`k` move, `h`/`l` change, `Enter` toggles or opens a list, `M` next mouse). A right click, or **More in Squeak**, opens the full window for commands, reset, undo and keeping the settings after a restart.
+`bar-widget/` is an Omarchy shell plugin that puts your mouse's battery in the bar. It reads UPower, turns the warning color at 15% or less, and shows a bolt while charging. A click drops down a small panel, like Bluetooth's, with the essentials: which mouse, pointer and scroll speed, acceleration, natural scrolling, left-handed, what each button does, and what each direction of the thumb wheel does. It works with the mouse or the keyboard (`j`/`k` move, `h`/`l` change, `Enter` toggles or opens a list, `M` next mouse). A right click, or **More in Squeak**, opens the full window for commands, reset, undo and keeping the settings after a restart.
 
 The panel only draws the controls; the `squeak` binary does the rest, so Squeak must be installed (see Build):
 
@@ -59,7 +60,9 @@ squeak --status                      # the mice and their settings, as JSON
 squeak --set DEVICE KEY VALUE        # one setting, saved and applied at once
 ```
 
-`KEY` is a settings-file key: `sensitivity`, `scroll_factor`, `accel_profile` (`adaptive` or `flat`), `natural_scroll`, `left_handed` (`true` or `false`), `thumb_wheel`, or `button.middle|back|forward|extra`. Device names are passed as one argument each, never through a shell.
+`KEY` is a settings-file key: `sensitivity`, `scroll_factor`, `accel_profile` (`adaptive` or `flat`), `natural_scroll`, `left_handed` (`true` or `false`), `thumb_wheel_left` or `thumb_wheel_right`, or `button.middle|back|forward|extra`. The two directions of the thumb wheel are independent; `thumb_wheel` is still accepted as a legacy alias that sets both. Device names are passed as one argument each, never through a shell.
+
+`--status` reports `thumbWheel` (the old single setting) only while both directions agree; when they differ it is `default`. An older panel then shows **Scroll sideways** for the wheel, and editing that row sends `thumb_wheel`, setting both directions at once. Use a current panel, or `--set thumb_wheel_left|right`, to keep them different.
 
 Install the widget with:
 

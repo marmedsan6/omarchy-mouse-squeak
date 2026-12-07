@@ -72,10 +72,15 @@ QString applySetting(MouseSettings &s, const QString &key, const QString &value)
         if (value != "true" && value != "false")
             return key + " is true or false";
         (key == "natural_scroll" ? s.naturalScroll : s.leftHanded) = value == "true";
-    } else if (key == "thumb_wheel") {
+    } else if (key == "thumb_wheel_left" || key == "thumb_wheel_right" || key == "thumb_wheel") {
         if (!MouseSettings::thumbWheelIds().contains(value))
-            return "thumb_wheel is one of " + MouseSettings::thumbWheelIds().join(", ");
-        s.thumbWheel = value;
+            return key + " is one of " + MouseSettings::thumbWheelIds().join(", ");
+        if (key == "thumb_wheel_left")
+            s.thumbWheelLeft = value;
+        else if (key == "thumb_wheel_right")
+            s.thumbWheelRight = value;
+        else // The legacy key sets both directions, as it always did.
+            s.thumbWheelLeft = s.thumbWheelRight = value;
     } else if (key.startsWith("button.") && MouseSettings::buttonIds().contains(key.mid(7))) {
         // A command needs its text, which only the window edits.
         if (!MouseSettings::actionIds().contains(value) || value == "command")
@@ -91,9 +96,14 @@ QJsonObject toJson(const MouseSettings &s) {
     QJsonObject buttons;
     for (const QString &id : MouseSettings::buttonIds())
         buttons.insert(id, s.buttons.value(id).action);
+    // Old panels read thumbWheel as one setting for both directions; it is
+    // only meaningful while they agree. When they differ it says "default",
+    // and an old panel editing that row sends thumb_wheel and sets both.
+    const QString thumbWheel = s.thumbWheelLeft == s.thumbWheelRight ? s.thumbWheelLeft : "default";
     return {{"sensitivity", s.sensitivity},     {"scrollFactor", s.scrollFactor},
             {"acceleration", s.acceleration},   {"naturalScroll", s.naturalScroll},
-            {"leftHanded", s.leftHanded},       {"thumbWheel", s.thumbWheel},
+            {"leftHanded", s.leftHanded},       {"thumbWheelLeft", s.thumbWheelLeft},
+            {"thumbWheelRight", s.thumbWheelRight}, {"thumbWheel", thumbWheel},
             {"buttons", buttons}};
 }
 

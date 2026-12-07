@@ -47,7 +47,7 @@
   "Play or pause": "Play or pause",
   "Plug one in or turn it on, and it shows up here.": "Plug one in or turn it on, and it shows up here.",
   "Pointer": "Pointer",
-  "Press a button or roll the thumb wheel over this window and its row lights up. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Press a button or roll the thumb wheel over this window and its row lights up. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.",
+  "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.",
   "Previous or next track": "Previous or next track",
   "Previous track": "Previous track",
   "Previous workspace": "Previous workspace",
@@ -68,6 +68,7 @@
   "Squeak sets up your mouse through Hyprland's hyprctl, which said: %1": "Squeak sets up your mouse through Hyprland's hyprctl, which said: %1",
   "Switch workspace": "Switch workspace",
   "There is no %1, so Hyprland forgets these settings when it restarts.": "There is no %1, so Hyprland forgets these settings when it restarts.",
-  "Thumb wheel": "Thumb wheel",
+  "Thumb wheel left": "Thumb wheel left",
+  "Thumb wheel right": "Thumb wheel right",
   "Undo": "Undo"
 }

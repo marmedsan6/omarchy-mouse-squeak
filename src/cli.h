@@ -17,7 +17,8 @@
 //
 // KEY is a settings-file key: sensitivity, scroll_factor, accel_profile
 // (adaptive or flat), natural_scroll, left_handed (true or false),
-// thumb_wheel, or button.<middle|back|forward|extra>.
+// thumb_wheel_left, thumb_wheel_right, or button.<middle|back|forward|extra>.
+// thumb_wheel is still accepted as a legacy alias that sets both directions.
 namespace Cli {
 
 // Whether these arguments (without the program name) are a command line call.

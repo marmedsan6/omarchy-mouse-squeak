@@ -75,20 +75,36 @@ const status = Model.parseStatus(JSON.stringify({
   mice: [
     { device: "logitech-mx-master-3s", name: "Logitech MX Master 3S",
       settings: { sensitivity: 4, scrollFactor: 0.1, acceleration: false, naturalScroll: true,
-                  leftHanded: "yes", thumbWheel: "rockets",
+                  leftHanded: "yes", thumbWheelLeft: "volume", thumbWheelRight: "tracks", thumbWheel: "default",
                   buttons: { middle: "screenshot", back: "command", forward: "rm -rf", extra: 3 } } },
     { device: "evil\nname", name: "x" },
     { device: "", name: "empty" },
-    { device: "by-tech-r83-mouse", name: '<img src="https://example.invalid/t">' },
+    // An older squeak reports only the one thumbWheel.
+    { device: "by-tech-r83-mouse", name: '<img src="https://example.invalid/t">',
+      settings: { thumbWheel: "workspaces" } },
   ]
 }))
 assert.equal(status.mice.length, 2)
 const mx = status.mice[0].settings
-assert.deepEqual([mx.sensitivity, mx.scrollFactor, mx.acceleration, mx.naturalScroll, mx.leftHanded, mx.thumbWheel],
-                 [1, 0.2, false, true, false, "default"])
+assert.deepEqual([mx.sensitivity, mx.scrollFactor, mx.acceleration, mx.naturalScroll, mx.leftHanded,
+                  mx.thumbWheelLeft, mx.thumbWheelRight],
+                 [1, 0.2, false, true, false, "volume", "tracks"])
+assert.ok(!("thumbWheel" in mx))
 assert.deepEqual(JSON.parse(JSON.stringify(mx.buttons)), { middle: "screenshot", back: "command", forward: "default", extra: "default" })
 assert.ok(!status.mice[1].name.includes("<"))
 assert.equal(status.mice[1].settings.sensitivity, 0)
+assert.equal(status.mice[1].settings.thumbWheelLeft, "workspaces")
+assert.equal(status.mice[1].settings.thumbWheelRight, "workspaces")
+
+// An invalid direction falls back to the legacy value, or to the default.
+const badWheel = Model.parseStatus(JSON.stringify({ mice: [{ device: "bad", settings: {
+  thumbWheelLeft: "rockets", thumbWheelRight: 3, thumbWheel: "workspaces" } }] }))
+assert.equal(badWheel.mice[0].settings.thumbWheelLeft, "workspaces")
+assert.equal(badWheel.mice[0].settings.thumbWheelRight, "workspaces")
+const noLegacy = Model.parseStatus(JSON.stringify({ mice: [{ device: "bare", settings: {
+  thumbWheelLeft: "rockets", thumbWheelRight: "x" } }] }))
+assert.equal(noLegacy.mice[0].settings.thumbWheelLeft, "default")
+assert.equal(noLegacy.mice[0].settings.thumbWheelRight, "default")
 assert.deepEqual(JSON.parse(JSON.stringify(Model.parseStatus("not json"))), { mice: [], error: "unreadable status" })
 assert.deepEqual(JSON.parse(JSON.stringify(Model.parseStatus(""))), { mice: [], error: "" })
 assert.equal(Model.parseStatus("x".repeat(70000)).error, "status too large")
@@ -112,9 +128,61 @@ assert.deepEqual(own(Model.setArgs("leftHanded", true)), ["left_handed", "true"]
 assert.deepEqual(own(Model.setArgs("button.back", "screenshot")), ["button.back", "screenshot"])
 assert.equal(Model.setArgs("button.back", "command"), null)
 assert.equal(Model.setArgs("button.side", "screenshot"), null)
-assert.equal(Model.setArgs("thumbWheel", "rockets"), null)
+assert.deepEqual(own(Model.setArgs("thumbWheelLeft", "workspaces")), ["thumb_wheel_left", "workspaces"])
+assert.deepEqual(own(Model.setArgs("thumbWheelRight", "tracks")), ["thumb_wheel_right", "tracks"])
+assert.equal(Model.setArgs("thumbWheelLeft", "rockets"), null)
+assert.equal(Model.setArgs("thumbWheelRight", "rockets"), null)
+assert.equal(Model.setArgs("thumbWheel", "workspaces"), null)
 assert.equal(Model.setArgs("format", "disk"), null)
 const changed = Model.withChange(mx, "button.extra", "play_pause")
 assert.equal(changed.buttons.extra, "play_pause")
 assert.equal(mx.buttons.extra, "default")
+// Each direction changes on its own.
+const changedLeft = Model.withChange(mx, "thumbWheelLeft", "nothing")
+assert.equal(changedLeft.thumbWheelLeft, "nothing")
+assert.equal(changedLeft.thumbWheelRight, "tracks")
+assert.equal(mx.thumbWheelLeft, "volume")
+const changedRight = Model.withChange(mx, "thumbWheelRight", "nothing")
+assert.equal(changedRight.thumbWheelRight, "nothing")
+assert.equal(changedRight.thumbWheelLeft, "volume")
+
+// ---- The panel's keyboard cursor -------------------------------------------
+// j/k walk the rows and stop at the ends; h/l changes only the row it is on.
+assert.deepEqual(own(Model.cursorRows(false, 0)), ["more"])
+const rows = own(Model.cursorRows(true, 1))
+assert.deepEqual(rows.slice(-3), ["thumbWheelLeft", "thumbWheelRight", "more"])
+assert.ok(!rows.includes("mouse"))
+assert.ok(own(Model.cursorRows(true, 2)).includes("mouse"))
+assert.equal(Model.movedCursor(rows, rows[0], -1), rows[0])
+assert.equal(Model.movedCursor(rows, rows[rows.length - 1], 1), rows[rows.length - 1])
+assert.equal(Model.movedCursor(rows, "thumbWheelLeft", 1), "thumbWheelRight")
+assert.equal(Model.movedCursor(rows, "thumbWheelRight", -1), "thumbWheelLeft")
+assert.equal(Model.movedCursor(rows, "nowhere", 1), rows[1])
+
+// Each thumb wheel direction steps through the wheel actions on its own.
+const wheelSettings = { ...mx, sensitivity: 0.25, scrollFactor: 1.5,
+                        thumbWheelLeft: "workspaces", thumbWheelRight: "tracks" }
+assert.deepEqual(own(Model.adjusted("thumbWheelRight", wheelSettings, -1)),
+                 { what: "thumbWheelRight", value: "volume" })
+assert.deepEqual(own(Model.adjusted("thumbWheelLeft", wheelSettings, 1)),
+                 { what: "thumbWheelLeft", value: "windows" })
+assert.deepEqual(own(Model.adjusted("thumbWheelLeft", wheelSettings, -1)),
+                 { what: "thumbWheelLeft", value: "nothing" })
+// The other rows adjust themselves too, and "more" does nothing.
+assert.deepEqual(own(Model.adjusted("speed", wheelSettings, 1)), { what: "sensitivity", value: 0.3 })
+assert.deepEqual(own(Model.adjusted("scroll", wheelSettings, -1)), { what: "scrollFactor", value: 1.4 })
+assert.deepEqual(own(Model.adjusted("naturalScroll", wheelSettings, 1)),
+                 { what: "naturalScroll", value: true })
+assert.deepEqual(own(Model.adjusted("naturalScroll", wheelSettings, -1)),
+                 { what: "naturalScroll", value: false })
+assert.deepEqual(own(Model.adjusted("button.back", { ...wheelSettings, buttons: { ...mx.buttons, back: "screenshot" } }, 1)),
+                 { what: "button.back", value: "play_pause" })
+assert.deepEqual(own(Model.adjusted("mouse", wheelSettings, 1)), { selectMouse: 1 })
+assert.equal(Model.adjusted("more", wheelSettings, 1), null)
+assert.equal(Model.adjusted("speed", null, 1), null)
+// The ends of a list hold.
+assert.deepEqual(own(Model.adjusted("thumbWheelLeft", { ...wheelSettings, thumbWheelLeft: "default" }, -1)),
+                 { what: "thumbWheelLeft", value: "default" })
+assert.deepEqual(own(Model.adjusted("thumbWheelRight", { ...wheelSettings, thumbWheelRight: "tracks" }, 1)),
+                 { what: "thumbWheelRight", value: "tracks" })
 console.log("panel model tests passed")

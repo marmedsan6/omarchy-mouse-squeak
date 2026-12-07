@@ -24,7 +24,9 @@ struct MouseSettings {
     bool naturalScroll = false;
     bool leftHanded = false;
     QMap<QString, ButtonAction> buttons; // Keyed by buttonIds().
-    QString thumbWheel = "default";      // One of thumbWheelIds().
+    // The thumb wheel's two directions, each one of thumbWheelIds().
+    QString thumbWheelLeft = "default";
+    QString thumbWheelRight = "default";
 
     bool operator==(const MouseSettings &other) const;
     bool operator!=(const MouseSettings &other) const { return !(*this == other); }
