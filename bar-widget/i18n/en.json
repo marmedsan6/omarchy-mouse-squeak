@@ -49,6 +49,8 @@
   "action.play_pause": "Play or pause",
   "action.next_track": "Next track",
   "action.previous_track": "Previous track",
+  "action.mic_mute": "Mute or unmute the microphone",
+  "action.mic_deafen": "Deafen: mute microphone and sound",
   "action.command": "Run a command",
   "wheel.default": "Scroll sideways",
   "wheel.nothing": "Nothing",
@@ -56,6 +58,8 @@
   "wheel.windows": "Move between windows",
   "wheel.volume": "Change the volume",
   "wheel.tracks": "Previous or next track",
+  "wheel.mic_mute": "Mute or unmute the microphone",
+  "wheel.mic_deafen": "Deafen: mute microphone and sound",
   "panel.more": "More in Squeak",
   "panel.moreHint": "Commands, reset, undo, and keeping the settings after a restart"
 }

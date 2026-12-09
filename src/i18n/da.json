@@ -50,6 +50,8 @@
   "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Tryk på en knap, eller rul tommelhjulet i en vilkårlig retning, over dette vindue, så lyser dens række op. Hver retning af tommelhjulet har sin egen handling. En knap med sin sædvanlige funktion virker som før, fx tilbage og frem i en browser. Gestusknappen under tommelen taler kun med producentens software, så Linux ser den aldrig.",
   "Previous or next track": "Forrige/næste nummer",
   "Previous track": "Forrige nummer",
+  "Mute or unmute the microphone": "Slå mikrofonen fra eller til",
+  "Deafen: mute microphone and sound": "Gør døv: slå mikrofon og lyd fra",
   "Previous workspace": "Forrige arbejdsområde",
   "Quit": "Afslut",
   "R resets this mouse, ? for every key": "R nulstiller denne mus, ? for alle taster",

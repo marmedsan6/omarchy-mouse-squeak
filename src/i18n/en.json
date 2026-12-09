@@ -50,6 +50,8 @@
   "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.",
   "Previous or next track": "Previous or next track",
   "Previous track": "Previous track",
+  "Mute or unmute the microphone": "Mute or unmute the microphone",
+  "Deafen: mute microphone and sound": "Deafen: mute microphone and sound",
   "Previous workspace": "Previous workspace",
   "Quit": "Quit",
   "R resets this mouse, ? for every key": "R resets this mouse, ? for every key",

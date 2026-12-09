@@ -67,7 +67,7 @@ const QStringList &MouseSettings::buttonIds() {
 
 const QStringList &MouseSettings::thumbWheelIds() {
     // The loader's `wheels` table has each of these but default.
-    static const QStringList ids{"default", "nothing", "workspaces", "windows", "volume", "tracks"};
+    static const QStringList ids{"default", "nothing", "workspaces", "windows", "volume", "tracks", "mic_mute", "mic_deafen"};
     return ids;
 }
 
@@ -76,7 +76,7 @@ const QStringList &MouseSettings::actionIds() {
     static const QStringList ids{"default",      "nothing",      "workspace_previous", "workspace_next",
                                  "close_window", "fullscreen",   "toggle_floating",    "scratchpad",
                                  "omarchy_menu", "screenshot",   "play_pause",         "next_track",
-                                 "previous_track", "command"};
+                                 "previous_track", "mic_mute", "mic_deafen", "command"};
     return ids;
 }
 
@@ -195,6 +195,14 @@ QString loaderLua(const QString &dataPath) {
 -- as data and never run as code, since device names come from the hardware.
 local path = %1
 
+-- Runs a shell command unless one ran in the last 0.4 s: the thumb wheel
+-- sends several events for one roll, which would toggle back and forth.
+local function audio(command)
+  return "sh -c 'n=$(date +%s%N); f=\"${XDG_RUNTIME_DIR:-/tmp}/squeak-audio\"; "
+    .. "if [ -f \"$f\" ] && [ $((n - $(cat \"$f\"))) -lt 400000000 ]; then exit 0; fi; "
+    .. "echo $n > \"$f\"; " .. command .. "'"
+end
+
 -- The actions a button can take, as Omarchy's own bindings write them.
 local actions = {
   nothing = function() return function() end end,
@@ -209,6 +217,12 @@ local actions = {
   play_pause = function() return hl.dsp.exec_cmd("omarchy-shell media playPause") end,
   next_track = function() return hl.dsp.exec_cmd("omarchy-shell media next") end,
   previous_track = function() return hl.dsp.exec_cmd("omarchy-shell media previous") end,
+  -- System audio, so they work whichever Discord (or call app) is in use.
+  mic_mute = function() return hl.dsp.exec_cmd(audio("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")) end,
+  mic_deafen = function()
+    return hl.dsp.exec_cmd(audio("if wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED; then m=0; else m=1; fi; "
+      .. "wpctl set-mute @DEFAULT_AUDIO_SINK@ $m; wpctl set-mute @DEFAULT_AUDIO_SOURCE@ $m"))
+  end,
 }
 local buttons = { middle = "mouse:274", back = "mouse:275", forward = "mouse:276", extra = "mouse:277" }
 
@@ -223,6 +237,9 @@ local wheels = {
   tracks = function()
     return hl.dsp.exec_cmd("omarchy-shell media previous"), hl.dsp.exec_cmd("omarchy-shell media next")
   end,
+  -- The same action whichever way the wheel rolls.
+  mic_mute = function() return actions.mic_mute(), actions.mic_mute() end,
+  mic_deafen = function() return actions.mic_deafen(), actions.mic_deafen() end,
 }
 
 -- Squeak runs this file again while Hyprland runs, so first drop the binds it

@@ -50,6 +50,8 @@
   "Press a button, or roll the thumb wheel either way, over this window and its row lights up. Each direction of the thumb wheel has its own action. One set to its usual job keeps working as before, such as back and forward in a browser. A gesture button under the thumb talks only to the mouse maker's software, so Linux never sees it.": "Pulsa un botón, o gira la rueda del pulgar en cualquier dirección, sobre esta ventana y su fila se ilumina. Cada dirección de la rueda del pulgar tiene su propia acción. Uno con su función habitual sigue funcionando como antes, como atrás y adelante en un navegador. El botón de gestos bajo el pulgar solo habla con el software del fabricante, así que Linux nunca lo ve.",
   "Previous or next track": "Pista anterior o siguiente",
   "Previous track": "Pista anterior",
+  "Mute or unmute the microphone": "Silenciar o activar el micro",
+  "Deafen: mute microphone and sound": "Ensordecer: silenciar micro y sonido",
   "Previous workspace": "Escritorio anterior",
   "Quit": "Salir",
   "R resets this mouse, ? for every key": "R restablece este ratón, ? para ver todas las teclas",
