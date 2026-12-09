@@ -49,6 +49,8 @@
   "action.play_pause": "Reproducir o pausar",
   "action.next_track": "Pista siguiente",
   "action.previous_track": "Pista anterior",
+  "action.mic_mute": "Silenciar o activar el micro",
+  "action.mic_deafen": "Ensordecer: silenciar micro y sonido",
   "action.command": "Ejecutar un comando",
   "wheel.default": "Desplazar en horizontal",
   "wheel.nothing": "Nada",
@@ -56,6 +58,8 @@
   "wheel.windows": "Moverse entre ventanas",
   "wheel.volume": "Cambiar el volumen",
   "wheel.tracks": "Pista anterior o siguiente",
+  "wheel.mic_mute": "Silenciar o activar el micro",
+  "wheel.mic_deafen": "Ensordecer: silenciar micro y sonido",
   "panel.more": "Más en Squeak",
   "panel.moreHint": "Comandos, restablecer, deshacer y conservar los ajustes al reiniciar"
 }

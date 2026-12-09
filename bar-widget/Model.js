@@ -85,8 +85,8 @@ function formatDecimal(value, decimals, separator) {
 var buttonIds = ["middle", "back", "forward", "extra"]
 var actionIds = ["default", "nothing", "workspace_previous", "workspace_next", "close_window", "fullscreen",
                  "toggle_floating", "scratchpad", "omarchy_menu", "screenshot", "play_pause", "next_track",
-                 "previous_track"]
-var wheelIds = ["default", "nothing", "workspaces", "windows", "volume", "tracks"]
+                 "previous_track", "mic_mute", "mic_deafen"]
+var wheelIds = ["default", "nothing", "workspaces", "windows", "volume", "tracks", "mic_mute", "mic_deafen"]
 
 function clamp(value, low, high, fallback) {
   var n = Number(value)

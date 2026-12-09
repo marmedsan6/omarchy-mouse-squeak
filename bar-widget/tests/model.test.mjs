@@ -183,6 +183,25 @@ assert.equal(Model.adjusted("speed", null, 1), null)
 // The ends of a list hold.
 assert.deepEqual(own(Model.adjusted("thumbWheelLeft", { ...wheelSettings, thumbWheelLeft: "default" }, -1)),
                  { what: "thumbWheelLeft", value: "default" })
+assert.deepEqual(own(Model.adjusted("thumbWheelRight", { ...wheelSettings, thumbWheelRight: "mic_deafen" }, 1)),
+                 { what: "thumbWheelRight", value: "mic_deafen" })
 assert.deepEqual(own(Model.adjusted("thumbWheelRight", { ...wheelSettings, thumbWheelRight: "tracks" }, 1)),
-                 { what: "thumbWheelRight", value: "tracks" })
+                 { what: "thumbWheelRight", value: "mic_mute" })
+
+// The panel, the window and the saved settings must offer the same actions in
+// the same order; the window and the C++ list also have "command" last.
+const idsIn = (path, pattern) => [...readFileSync(new URL(path, import.meta.url), "utf8").match(pattern)[0]
+                                    .matchAll(/"([a-z_]+)"/g)].map(m => m[1])
+const cppActions = idsIn("../../src/mousesettings.cpp", /actionIds\(\) \{[\s\S]*?\};/)
+const qmlActions = [...readFileSync(new URL("../../src/Main.qml", import.meta.url), "utf8")
+  .match(/readonly property var actions: \[[\s\S]*?\n    \]/)[0].matchAll(/id: "([a-z_]+)"/g)].map(m => m[1])
+assert.deepEqual(cppActions, [...Model.actionIds, "command"])
+assert.deepEqual(qmlActions, [...Model.actionIds, "command"])
+for (const id of Model.actionIds) assert.ok(`action.${id}` in en, `missing label for ${id}`)
+const cppWheels = idsIn("../../src/mousesettings.cpp", /thumbWheelIds\(\) \{[\s\S]*?\};/)
+const qmlWheels = [...readFileSync(new URL("../../src/Main.qml", import.meta.url), "utf8")
+  .match(/readonly property var wheelActions: \[[\s\S]*?\n    \]/)[0].matchAll(/id: "([a-z_]+)"/g)].map(m => m[1])
+assert.deepEqual(cppWheels, [...Model.wheelIds])
+assert.deepEqual(qmlWheels, [...Model.wheelIds])
+for (const id of Model.wheelIds) assert.ok(`wheel.${id}` in en, `missing wheel label for ${id}`)
 console.log("panel model tests passed")

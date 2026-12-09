@@ -12,6 +12,8 @@ It works through Hyprland, so it needs no root and no background service:
 - **Keep after restart** (`K`) adds a short guarded block to `~/.config/hypr/hyprland.lua` that runs the loader when Hyprland starts. Squeak never changes that file without being asked. To stop using Squeak, delete the block.
 - The battery comes from UPower over D-Bus and updates as UPower reports changes.
 
+Two actions help with calls, on any button or either direction of the thumb wheel: **Mute or unmute the microphone**, and **Deafen**, which mutes the microphone and the sound together and restores both on the next press. They act on the system's default microphone and output through `wpctl` (PipeWire), so they work with Discord or any other call app, but they mute the whole system and don't change the icon inside the app. A press right after another is ignored for 0.4 s, since one roll of the thumb wheel sends several events.
+
 A button set to **Its usual job** keeps working as before (back and forward in a browser, for example). A thumb or gesture button that only talks to the mouse's own software (Logitech HID++) isn't covered, and neither is the mouse's hardware DPI.
 
 ## Install

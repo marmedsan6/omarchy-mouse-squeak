@@ -70,6 +70,8 @@ ApplicationWindow {
         { id: "play_pause", label: qsTr("Play or pause") },
         { id: "next_track", label: qsTr("Next track") },
         { id: "previous_track", label: qsTr("Previous track") },
+        { id: "mic_mute", label: qsTr("Mute or unmute the microphone") },
+        { id: "mic_deafen", label: qsTr("Deafen: mute microphone and sound") },
         { id: "command", label: qsTr("Run a command") }
     ]
     // What the thumb wheel can do, rolled one way or the other.
@@ -79,7 +81,9 @@ ApplicationWindow {
         { id: "workspaces", label: qsTr("Switch workspace") },
         { id: "windows", label: qsTr("Move between windows") },
         { id: "volume", label: qsTr("Change the volume") },
-        { id: "tracks", label: qsTr("Previous or next track") }
+        { id: "tracks", label: qsTr("Previous or next track") },
+        { id: "mic_mute", label: qsTr("Mute or unmute the microphone") },
+        { id: "mic_deafen", label: qsTr("Deafen: mute microphone and sound") }
     ]
 
     Shortcut { sequence: "?"; enabled: !win.typing && !win.menuOpen; onActivated: help.opened ? help.close() : help.open() }
@@ -285,6 +289,22 @@ ApplicationWindow {
                             win.contentItem.forceActiveFocus()
                     }
                     popup.onClosed: if (!win.typing) win.contentItem.forceActiveFocus()
+                    // Compact rows so every action fits the default window; a
+                    // visible bar shows when a smaller window still hides some.
+                    delegate: ItemDelegate {
+                        required property var modelData
+                        required property int index
+                        width: combo.width
+                        height: 38
+                        text: modelData.label
+                        highlighted: combo.highlightedIndex === index
+                        Material.foreground: theme.foreground
+                    }
+                    Component.onCompleted: popup.contentItem.ScrollBar.vertical = popupBar.createObject(popup.contentItem)
+                    Component {
+                        id: popupBar
+                        ScrollBar { policy: ScrollBar.AlwaysOn }
+                    }
                 }
             }
             TextField {

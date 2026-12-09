@@ -49,6 +49,8 @@
   "action.play_pause": "Afspil eller pause",
   "action.next_track": "Næste nummer",
   "action.previous_track": "Forrige nummer",
+  "action.mic_mute": "Slå mikrofonen fra eller til",
+  "action.mic_deafen": "Gør døv: slå mikrofon og lyd fra",
   "action.command": "Kør en kommando",
   "wheel.default": "Rul sidelæns",
   "wheel.nothing": "Ingenting",
@@ -56,6 +58,8 @@
   "wheel.windows": "Skift mellem vinduer",
   "wheel.volume": "Skift lydstyrken",
   "wheel.tracks": "Forrige eller næste nummer",
+  "wheel.mic_mute": "Slå mikrofonen fra eller til",
+  "wheel.mic_deafen": "Gør døv: slå mikrofon og lyd fra",
   "panel.more": "Mere i Squeak",
   "panel.moreHint": "Kommandoer, nulstilling, fortryd og bevar indstillingerne efter genstart"
 }

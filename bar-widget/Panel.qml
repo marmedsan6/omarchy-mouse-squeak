@@ -386,6 +386,51 @@ Panel {
     }
   }
 
+  component SearchableRow: SettingRow {
+    id: dropRow
+
+    property alias options: rowDropdown.options
+    property string value: ""
+    readonly property alias popupOpen: rowDropdown.popupOpen
+    function close() { rowDropdown.close() }
+    function toggle() { rowDropdown.toggle() }
+
+    signal picked(string value)
+
+    Component.onCompleted: root.dropdownRows[rowKey] = dropRow
+    Component.onDestruction: if (root.dropdownRows[rowKey] === dropRow) delete root.dropdownRows[rowKey]
+
+    SearchableDropdown {
+      id: rowDropdown
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      showLabel: false
+      rowHeight: Style.space(26)
+      popupRowHeight: Style.space(26)
+      foreground: root.foreground
+      background: root.background
+      accent: root.accent
+      fontFamily: root.fontFamily
+      hasCursor: dropRow.hasCursor
+      onHovered: function(h) { if (h) root.setCursor(dropRow.rowKey) }
+      onChanged: function(v) { dropRow.picked(v) }
+      onPopupOpenChanged: {
+        if (popupOpen) root.openDropdown = dropRow.rowKey
+        else if (root.openDropdown === dropRow.rowKey) root.openDropdown = ""
+        if (!popupOpen && root.opened && panel.loadedContent) panel.loadedContent.forceActiveFocus()
+      }
+
+      // Dropdown assigns `value` itself on a pick, which would break a plain
+      // binding when squeak's answer later moves it back.
+      Binding {
+        target: rowDropdown
+        property: "value"
+        value: dropRow.value
+      }
+    }
+  }
+
   // Bold label and live value over a full-width slider.
   component SliderBlock: CursorSurface {
     id: block
@@ -622,7 +667,7 @@ Panel {
             Repeater {
               model: Model.buttonIds
 
-              DropdownRow {
+              SearchableRow {
                 required property string modelData
                 rowKey: "button." + modelData
                 label: strings.t("button." + modelData)
